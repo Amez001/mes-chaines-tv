@@ -1,7 +1,9 @@
 package com.meschaines.tv
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.KeyEvent
@@ -43,6 +45,17 @@ class MainActivity : ComponentActivity() {
     private var checking: String? = null
     private var focusJob: Job? = null
 
+    /** Moment du dernier ▲/▼ dans le menu : seul un vrai déplacement change de catégorie. */
+    private var lastMenuKeyAt = 0L
+    /** Chaîne à re-sélectionner (retour du lecteur ou réouverture de l'app). */
+    private var pendingFocusUrl: String? = null
+    private var returningFromPlayer = false
+    /** Des chaînes mortes ont été trouvées pendant que tu naviguais : on les masque plus tard. */
+    private var pendingHide = false
+    private var hiddenCount = 0
+
+    private val prefs by lazy { getSharedPreferences("ui", Context.MODE_PRIVATE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -60,27 +73,50 @@ class MainActivity : ComponentActivity() {
 
         categoryAdapter = CategoryAdapter(categories,
             onFocus = { pos ->
-                // Petit délai pour ne pas charger chaque catégorie survolée.
-                focusJob?.cancel()
-                focusJob = lifecycleScope.launch { delay(350); selectCategory(pos) }
+                if (SystemClock.uptimeMillis() - lastMenuKeyAt < 600) {
+                    // Petit délai pour ne pas charger chaque catégorie survolée.
+                    focusJob?.cancel()
+                    focusJob = lifecycleScope.launch { delay(350); selectCategory(pos) }
+                }
             },
             onClick = { pos ->
                 focusJob?.cancel()
                 if (pos == current && allChannels.isEmpty() && !categories[pos].isFavorites) loadCategory(pos, true)
                 else selectCategory(pos)
-                channelsView.post { channelsView.getChildAt(0)?.requestFocus() }
+                channelsView.post { focusChannel(0) }
             })
         categoriesView.layoutManager = LinearLayoutManager(this)
         categoriesView.adapter = categoryAdapter
+        categoriesView.itemAnimator = null
 
         channelAdapter = ChannelAdapter(
             onClick = { pos -> play(pos) },
             onLongClick = { pos -> toggleFavorite(pos) },
             isFav = { it.url in favUrls },
         )
-        channelsView.layoutManager = GridLayoutManager(this, 5)
+        channelsView.layoutManager = object : GridLayoutManager(this, SPAN) {
+            override fun onInterceptFocusSearch(focused: View, direction: Int): View? {
+                val pos = getPosition(findContainingItemView(focused) ?: return null)
+                val count = itemCount
+                return when {
+                    // ▼ sur la dernière ligne : on reste sur place au lieu de sauter dans le menu.
+                    direction == View.FOCUS_DOWN && pos / SPAN == (count - 1) / SPAN -> focused
+                    // ◄ sur la 1re colonne : retour sur la catégorie ouverte.
+                    direction == View.FOCUS_LEFT && pos % SPAN == 0 -> currentCategoryView() ?: focused
+                    else -> null
+                }
+            }
+        }
         channelsView.adapter = channelAdapter
         channelsView.itemAnimator = null
+
+        // Les chaînes mortes trouvées pendant la navigation sont masquées quand on quitte la grille.
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
+            if (pendingHide && newFocus != null && channelsView.findContainingItemView(newFocus) == null) {
+                pendingHide = false
+                applyFilter()
+            }
+        }
 
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -90,33 +126,67 @@ class MainActivity : ComponentActivity() {
         search.setOnEditorActionListener { v, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                 (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0)
-                channelsView.post { channelsView.getChildAt(0)?.requestFocus() }
+                channelsView.post { focusChannel(0) }
                 true
             } else false
         }
 
-        val start = if (favUrls.isNotEmpty()) 0 else 1
-        selectCategory(start)
-        categoriesView.post {
-            categoriesView.findViewHolderForAdapterPosition(categoryAdapter.rowOf(start))?.itemView?.requestFocus()
+        // On reprend la dernière catégorie et la dernière chaîne regardée.
+        val lastCat = categories.indexOfFirst { it.id == prefs.getString("last_cat", null) }
+        val start = when {
+            lastCat >= 0 -> lastCat
+            favUrls.isNotEmpty() -> 0
+            else -> 1
         }
+        pendingFocusUrl = prefs.getString("last_url", null)
+        selectCategory(start)
+        categoriesView.post { if (pendingFocusUrl == null) currentCategoryView()?.requestFocus() }
     }
 
     override fun onResume() {
         super.onResume()
         refreshFavs()
-        if (current >= 0 && categories[current].isFavorites) loadCategory(current, false)
-        else channelAdapter.notifyDataSetChanged()
+        if (!returningFromPlayer) return
+        returningFromPlayer = false
+        // Retour du lecteur : même catégorie, et focus sur la chaîne regardée en dernier.
+        val url = PlayerQueue.channels.getOrNull(PlayerQueue.index)?.url
+        url?.let { prefs.edit().putString("last_url", it).apply() }
+        if (categories.getOrNull(current)?.isFavorites == true) {
+            allChannels = Favorites.list(this)
+            applyFilter()
+        } else {
+            channelAdapter.refreshFavMarks()
+        }
+        restoreFocus(url)
     }
 
     private fun refreshFavs() {
         favUrls = Favorites.list(this).map { it.url }.toSet()
     }
 
+    private fun currentCategoryView(): View? =
+        categoriesView.findViewHolderForAdapterPosition(categoryAdapter.rowOf(current))?.itemView
+
+    private fun focusChannel(pos: Int) {
+        if (pos !in 0 until channelAdapter.itemCount) return
+        channelsView.findViewHolderForAdapterPosition(pos)?.itemView?.let { it.requestFocus(); return }
+        channelsView.scrollToPosition(pos)
+        channelsView.post { channelsView.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() }
+    }
+
+    /** Remet le focus sur la chaîne [url] si elle est dans la liste. @return true si trouvée. */
+    private fun restoreFocus(url: String?): Boolean {
+        val idx = channelAdapter.indexOfUrl(url)
+        if (idx < 0) return false
+        channelsView.post { focusChannel(idx) }
+        return true
+    }
+
     private fun selectCategory(pos: Int) {
         if (pos < 0 || pos == current) return
         current = pos
         categoryAdapter.selected = pos
+        prefs.edit().putString("last_cat", categories[pos].id).apply()
         search.setText("")
         loadCategory(pos, false)
     }
@@ -125,6 +195,7 @@ class MainActivity : ComponentActivity() {
         val cat = categories[pos]
         title.text = "${cat.icon}  ${cat.label}"
         loadJob?.cancel()
+        pendingHide = false
         loading.visibility = View.VISIBLE
         empty.visibility = View.GONE
         status.text = "Chargement…"
@@ -136,11 +207,15 @@ class MainActivity : ComponentActivity() {
             result.onSuccess { list ->
                 allChannels = list
                 applyFilter()
+                pendingFocusUrl?.let { url ->
+                    pendingFocusUrl = null
+                    if (!restoreFocus(url)) currentCategoryView()?.requestFocus()
+                }
                 if (!cat.isFavorites) {
                     Health.checkAll(applicationContext, list) { done, total ->
                         if (current != pos) return@checkAll
                         checking = if (done < total) "Vérification des chaînes… $done / $total" else null
-                        if (done == total) refreshKeepingFocus() else updateStatus()
+                        if (done == total) hideDeadChannels() else updateStatus()
                     }
                     checking = null
                     updateStatus()
@@ -151,11 +226,16 @@ class MainActivity : ComponentActivity() {
                 status.text = ""
                 empty.text = "Impossible de charger les chaînes.\nVérifie la connexion internet puis réessaie (bouton OK sur la catégorie)."
                 empty.visibility = View.VISIBLE
+                pendingFocusUrl = null
             }
         }
     }
 
-    private var hiddenCount = 0
+    /** Masque les chaînes mortes, mais jamais sous ton curseur : on attend que tu quittes la grille. */
+    private fun hideDeadChannels() {
+        val inGrid = currentFocus?.let { channelsView.findContainingItemView(it) } != null
+        if (inGrid) pendingHide = true else applyFilter()
+    }
 
     /** Chaînes affichées : on masque celles qui ne répondent pas, sauf les favoris. */
     private fun visibleChannels(): List<Channel> {
@@ -165,19 +245,6 @@ class MainActivity : ComponentActivity() {
         hiddenCount = allChannels.size - alive.size
         val q = search.text.toString().trim()
         return if (q.isEmpty()) alive else alive.filter { it.name.contains(q, ignoreCase = true) }
-    }
-
-    private fun refreshKeepingFocus() {
-        val focused = currentFocus?.let { channelsView.findContainingItemView(it) }
-        val pos = focused?.let { channelsView.getChildAdapterPosition(it) } ?: -1
-        applyFilter()
-        if (pos >= 0) channelsView.post {
-            val p = pos.coerceAtMost(channelAdapter.itemCount - 1)
-            if (p >= 0) {
-                channelsView.scrollToPosition(p)
-                channelsView.post { channelsView.findViewHolderForAdapterPosition(p)?.itemView?.requestFocus() }
-            }
-        }
     }
 
     private fun updateStatus() {
@@ -214,6 +281,8 @@ class MainActivity : ComponentActivity() {
         if (pos !in list.indices) return
         PlayerQueue.channels = list
         PlayerQueue.index = pos
+        returningFromPlayer = true
+        prefs.edit().putString("last_url", list[pos].url).apply()
         startActivity(Intent(this, PlayerActivity::class.java))
     }
 
@@ -225,9 +294,20 @@ class MainActivity : ComponentActivity() {
         if (categories[current].isFavorites) {
             allChannels = Favorites.list(this)
             applyFilter()
+            channelsView.post { focusChannel(pos.coerceAtMost(channelAdapter.itemCount - 1)) }
         } else {
-            channelAdapter.notifyItemChanged(pos)
+            channelAdapter.refreshFavMarks()
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+        ) {
+            val f = currentFocus
+            if (f != null && categoriesView.findContainingItemView(f) != null) lastMenuKeyAt = SystemClock.uptimeMillis()
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -239,9 +319,13 @@ class MainActivity : ComponentActivity() {
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_BACK && (inGrid || focused == search)) {
-            categoriesView.findViewHolderForAdapterPosition(categoryAdapter.rowOf(current))?.itemView?.requestFocus()
+            currentCategoryView()?.requestFocus()
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    companion object {
+        private const val SPAN = 5
     }
 }

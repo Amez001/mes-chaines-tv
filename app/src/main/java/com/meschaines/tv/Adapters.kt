@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 
@@ -70,6 +71,8 @@ class CategoryAdapter(
     }
 }
 
+private const val PAYLOAD_FAV = "fav"
+
 class ChannelAdapter(
     private val onClick: (Int) -> Unit,
     private val onLongClick: (Int) -> Unit,
@@ -80,9 +83,29 @@ class ChannelAdapter(
     var items: List<Channel> = emptyList()
         private set
 
+    /** Mise à jour avec DiffUtil : les cartes restantes gardent le focus. */
     fun submit(list: List<Channel>) {
+        val old = items
         items = list
-        notifyDataSetChanged()
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = list.size
+            override fun areItemsTheSame(o: Int, n: Int) = old[o].url == list[n].url
+            override fun areContentsTheSame(o: Int, n: Int) = old[o] == list[n]
+        }).dispatchUpdatesTo(this)
+    }
+
+    /** Met à jour seulement les étoiles, sans recréer les cartes. */
+    fun refreshFavMarks() = notifyItemRangeChanged(0, items.size, PAYLOAD_FAV)
+
+    fun indexOfUrl(url: String?) = items.indexOfFirst { it.url == url }
+
+    override fun onBindViewHolder(h: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.contains(PAYLOAD_FAV)) {
+            h.fav.visibility = if (isFav(items[position])) View.VISIBLE else View.GONE
+        } else {
+            onBindViewHolder(h, position)
+        }
     }
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {

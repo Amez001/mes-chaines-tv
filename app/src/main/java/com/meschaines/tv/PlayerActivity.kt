@@ -103,6 +103,7 @@ class PlayerActivity : ComponentActivity() {
     private fun playChannel() {
         val p = player ?: return
         val ch = channels.getOrNull(index) ?: return
+        getSharedPreferences("ui", MODE_PRIVATE).edit().putString("last_url", ch.url).apply()
         retried = false
         error.visibility = View.GONE
         buffering.visibility = View.VISIBLE
