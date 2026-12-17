@@ -133,11 +133,9 @@ class PlayerActivity : ComponentActivity() {
     private fun showOverlay() {
         val ch = channels.getOrNull(index) ?: return
         ovName.text = ch.name
-        val fav = if (Favorites.isFavorite(this, ch.url)) "★ Favori" else null
         ovInfo.text = listOfNotNull(
             "${index + 1} / ${channels.size}",
             ch.subtitle.ifBlank { null },
-            fav,
         ).joinToString("   ·   ")
         if (ch.logo != null) ovLogo.load(ch.logo) { error(R.drawable.ic_tv) } else ovLogo.setImageResource(R.drawable.ic_tv)
         overlay.animate().cancel()
@@ -168,7 +166,6 @@ class PlayerActivity : ComponentActivity() {
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_INFO -> { showOverlay(); return true }
-            KeyEvent.KEYCODE_MENU -> { toggleFav(); return true }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                 player?.let { it.playWhenReady = !it.playWhenReady }
                 return true
@@ -179,7 +176,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            toggleFav(); return true
+            return true
         }
         return super.onKeyLongPress(keyCode, event)
     }

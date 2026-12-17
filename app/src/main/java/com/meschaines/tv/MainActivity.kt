@@ -91,20 +91,29 @@ class MainActivity : ComponentActivity() {
 
         channelAdapter = ChannelAdapter(
             onClick = { pos -> play(pos) },
-            onLongClick = { pos -> toggleFavorite(pos) },
+            onLongClick = { },
             isFav = { it.url in favUrls },
         )
+        // On gère nous-mêmes les flèches dans la grille : en défilement rapide, la ligne
+        // suivante n'est pas encore affichée et Android envoyait le focus dans le menu.
         channelsView.layoutManager = object : GridLayoutManager(this, SPAN) {
             override fun onInterceptFocusSearch(focused: View, direction: Int): View? {
-                val pos = getPosition(findContainingItemView(focused) ?: return null)
+                val item = findContainingItemView(focused) ?: return null
+                val pos = getPosition(item)
                 val count = itemCount
-                return when {
-                    // ▼ sur la dernière ligne : on reste sur place au lieu de sauter dans le menu.
-                    direction == View.FOCUS_DOWN && pos / SPAN == (count - 1) / SPAN -> focused
-                    // ◄ sur la 1re colonne : retour sur la catégorie ouverte.
-                    direction == View.FOCUS_LEFT && pos % SPAN == 0 -> currentCategoryView() ?: focused
-                    else -> null
+                val target = when (direction) {
+                    View.FOCUS_DOWN -> if (pos + SPAN < count) pos + SPAN
+                        else if (pos / SPAN < (count - 1) / SPAN) count - 1 else return focused
+                    View.FOCUS_UP -> if (pos - SPAN >= 0) pos - SPAN else return null // vers la recherche
+                    View.FOCUS_RIGHT -> if (pos % SPAN < SPAN - 1 && pos + 1 < count) pos + 1 else return focused
+                    View.FOCUS_LEFT -> if (pos % SPAN > 0) pos - 1 else return currentCategoryView() ?: focused
+                    else -> return null
                 }
+                findViewByPosition(target)?.let { return it }
+                // Pas encore affichée : on fait défiler puis on donne le focus juste après.
+                channelsView.scrollToPosition(target)
+                channelsView.post { findViewByPosition(target)?.requestFocus() }
+                return focused
             }
         }
         channelsView.adapter = channelAdapter
@@ -135,8 +144,7 @@ class MainActivity : ComponentActivity() {
         val lastCat = categories.indexOfFirst { it.id == prefs.getString("last_cat", null) }
         val start = when {
             lastCat >= 0 -> lastCat
-            favUrls.isNotEmpty() -> 0
-            else -> 1
+            else -> 0
         }
         pendingFocusUrl = prefs.getString("last_url", null)
         selectCategory(start)
@@ -161,7 +169,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshFavs() {
-        favUrls = Favorites.list(this).map { it.url }.toSet()
+        favUrls = emptySet()
     }
 
     private fun currentCategoryView(): View? =
@@ -313,11 +321,6 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val focused = currentFocus
         val inGrid = focused != null && channelsView.findContainingItemView(focused) != null
-        if (keyCode == KeyEvent.KEYCODE_MENU && inGrid) {
-            channelsView.getChildAdapterPosition(channelsView.findContainingItemView(focused!!)!!)
-                .takeIf { it >= 0 }?.let { toggleFavorite(it) }
-            return true
-        }
         if (keyCode == KeyEvent.KEYCODE_BACK && (inGrid || focused == search)) {
             currentCategoryView()?.requestFocus()
             return true

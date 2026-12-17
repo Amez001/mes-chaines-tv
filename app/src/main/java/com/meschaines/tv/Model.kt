@@ -32,7 +32,6 @@ data class Category(
         const val FAVORITES_ID = "fav"
 
         val ALL = listOf(
-            Category(FAVORITES_ID, "Favoris", "★", emptyList()),
             Category("dz", "Algérie", "🇩🇿", listOf("countries/dz.m3u"), section = "Pays"),
             Category("ma", "Maroc", "🇲🇦", listOf("countries/ma.m3u")),
             Category("fr", "France", "🇫🇷", listOf("countries/fr.m3u")),

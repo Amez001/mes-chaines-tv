@@ -79,7 +79,7 @@
             android:id="@+id/ovHint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="▲▼ changer de chaîne   ●  infos   ★ appui long OK : favori"
+            android:text="▲▼ changer de chaîne   ●  OK : infos   ↩ Retour : liste"
             android:textColor="@color/text_dim"
             android:textSize="13sp" />
     </LinearLayout>
