@@ -2,6 +2,8 @@
 
 App Fire TV / Android TV pour regarder les chaînes publiques des listes [iptv-org](https://github.com/iptv-org/iptv), avec des catégories : Favoris, Algérie, Maroc, France, Canada, beIN Sports, Foot, Combat / MMA, Tout le sport.
 
+![Écran principal](docs/ecran-principal.png)
+
 ## Installer sur le Fire TV Stick
 
 1. **Paramètres > Mon Fire TV > À propos** : clique 7 fois sur le nom de l'appareil pour activer le mode développeur.

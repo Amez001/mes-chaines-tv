@@ -36,7 +36,7 @@ data class Category(
             Category("ma", "Maroc", "🇲🇦", listOf("countries/ma.m3u")),
             Category("fr", "France", "🇫🇷", listOf("countries/fr.m3u")),
             Category("ca", "Canada", "🇨🇦", listOf("countries/ca.m3u")),
-            Category("bein", "beIN Sports", "⚽", listOf("categories/sports.m3u", "countries/fr.m3u", "countries/ma.m3u", "countries/dz.m3u")) {
+            Category("bein", "beIN Sports", "📡", listOf("categories/sports.m3u", "countries/fr.m3u", "countries/ma.m3u", "countries/dz.m3u")) {
                 it.name.contains("bein", ignoreCase = true)
             },
             Category("foot", "Foot", "⚽", listOf("categories/sports.m3u")) { ch ->

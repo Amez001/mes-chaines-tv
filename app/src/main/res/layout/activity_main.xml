@@ -22,7 +22,7 @@
             android:textSize="22sp"
             android:textStyle="bold"
             android:paddingStart="12dp"
-            android:paddingBottom="20dp" />
+            android:paddingBottom="14dp" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/categories"
