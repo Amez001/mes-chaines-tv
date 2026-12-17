@@ -1,148 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/ink">
 
-    <View
-        android:id="@+id/sky"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="240dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/shade" />
-
-    <LinearLayout
+    <!-- La photo du jour, plein écran. -->
+    <ImageView
+        android:id="@+id/photo"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingStart="56dp"
-        android:paddingTop="30dp"
-        android:paddingEnd="56dp">
+        android:scaleType="centerCrop" />
 
-        <!-- Heure et météo -->
-        <LinearLayout
-            android:layout_width="match_parent"
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/scrim" />
+
+    <!-- Météo, en haut à droite. -->
+    <LinearLayout
+        android:id="@+id/weather"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="30dp"
+        android:layout_marginEnd="48dp"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/wTemp"
+            style="@style/OnPhoto"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="bottom"
-            android:orientation="horizontal">
+            android:fontFamily="@font/hanken_light"
+            android:includeFontPadding="false"
+            android:textSize="34sp" />
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextClock
-                    android:id="@+id/clock"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/readex_extralight"
-                    android:format12Hour="HH:mm"
-                    android:format24Hour="HH:mm"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:textColor="@color/snow"
-                    android:textSize="88sp"
-                    android:timeZone="America/Toronto" />
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/date"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/readex_light"
-                        android:textColor="@color/snow"
-                        android:textSize="21sp" />
-
-                    <TextView
-                        android:id="@+id/hijri"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
-                        android:fontFamily="@font/readex_light"
-                        android:textColor="@color/snow_dim"
-                        android:textSize="21sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/weather"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="2dp"
-                android:gravity="end"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/wTemp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/readex_extralight"
-                    android:includeFontPadding="false"
-                    android:textColor="@color/snow"
-                    android:textSize="56sp" />
-
-                <TextView
-                    android:id="@+id/wLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/readex_regular"
-                    android:textColor="@color/snow"
-                    android:textSize="17sp" />
-
-                <TextView
-                    android:id="@+id/wMore"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/readex_light"
-                    android:textColor="@color/snow_dim"
-                    android:textSize="15sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- La journée : les prières placées selon leur heure, le soleil avance dessus. -->
-        <com.meschaines.accueil.DayLineView
-            android:id="@+id/dayLine"
-            android:layout_width="match_parent"
-            android:layout_height="104dp"
-            android:layout_marginTop="24dp" />
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/apps"
-            android:layout_width="match_parent"
-            android:layout_height="146dp"
-            android:layout_marginStart="-10dp"
-            android:layout_marginTop="14dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:paddingStart="10dp"
-            android:paddingTop="12dp" />
-
-        <LinearLayout
-            android:id="@+id/sportStrip"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/wLabel"
+            style="@style/OnPhoto"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal" />
+            android:layout_marginTop="4dp"
+            android:alpha="0.88"
+            android:fontFamily="@font/hanken_regular"
+            android:textSize="13sp" />
     </LinearLayout>
+
+    <!-- Heure, date, prochain match. -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="46dp"
+        android:layout_marginBottom="162dp"
+        android:orientation="vertical">
+
+        <TextClock
+            android:id="@+id/clock"
+            style="@style/OnPhoto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/hanken_light"
+            android:format12Hour="HH:mm"
+            android:format24Hour="HH:mm"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.035"
+            android:textSize="96sp"
+            android:timeZone="America/Toronto" />
+
+        <TextView
+            android:id="@+id/date"
+            style="@style/OnPhoto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:layout_marginTop="8dp"
+            android:fontFamily="@font/hanken_regular"
+            android:textSize="19sp" />
+
+        <TextView
+            android:id="@+id/next"
+            style="@style/OnPhoto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:layout_marginTop="5dp"
+            android:alpha="0.8"
+            android:fontFamily="@font/hanken_light"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- Tes apps. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/apps"
+        android:layout_width="match_parent"
+        android:layout_height="128dp"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="12dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:paddingStart="43dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="43dp" />
+
+    <TextView
+        android:id="@+id/credit"
+        style="@style/OnPhoto"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="48dp"
+        android:layout_marginTop="34dp"
+        android:alpha="0.7"
+        android:ellipsize="end"
+        android:fontFamily="@font/hanken_light"
+        android:maxWidth="420dp"
+        android:maxLines="1"
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/hint"
+        style="@style/OnPhoto"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="18dp"
-        android:fontFamily="@font/readex_light"
+        android:layout_marginEnd="48dp"
+        android:layout_marginBottom="14dp"
+        android:alpha="0.75"
+        android:fontFamily="@font/hanken_light"
         android:text="Le bouton Accueil ouvre encore le menu Amazon. Active Mon Accueil dans Paramètres, Accessibilité."
-        android:textColor="@color/snow_dim"
-        android:textSize="13sp"
+        android:textSize="12sp"
         android:visibility="gone" />
 </FrameLayout>

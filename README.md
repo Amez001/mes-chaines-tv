@@ -30,9 +30,9 @@ Android SDK 35, puis `gradle assembleRelease` (signature via un `keystore.proper
 
 # Mon Accueil
 
-Écran d'accueil léger pour le Fire TV (module `accueil/`) : le fond suit le ciel de la journée, les prières de Montréal sur une ligne d’horizon, tes apps, le Barça et l’UFC.
+Écran d'accueil léger pour le Fire TV (module `accueil/`) : la photo du jour de Bing en plein écran, l'heure, la météo de Montréal, le prochain match du Barça (ou le gala UFC) et tes apps.
 
-![Mon Accueil](docs/accueil.png)
+![Mon Accueil](docs/accueil.jpg)
 
 Fire OS ne permet pas de changer l'écran d'accueil : le service d'accessibilité `HomeRedirectService` voit le menu Amazon s'ouvrir et affiche Mon Accueil par-dessus. À activer une fois depuis un PC :
 
@@ -42,4 +42,4 @@ adb shell settings put secure enabled_accessibility_services com.meschaines.accu
 adb shell settings put secure accessibility_enabled 1
 ```
 
-Télécommande : appui long sur OK (ou ≡) sur une app pour la déplacer ou la retirer. « Toutes les apps » permet d'en rajouter, et d'ouvrir le menu Amazon si besoin.
+Télécommande : appui long sur OK (ou ≡) sur une app pour la déplacer ou la retirer. « Toutes les apps » permet d'en rajouter, d'ouvrir les paramètres et le menu Amazon.

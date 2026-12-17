@@ -21,10 +21,9 @@ class AllAppsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_all_apps)
         store = AppStore(this)
-        findViewById<android.view.View>(R.id.sky).background =
-            Sky.at(null, minutesNowToronto()).drawable()
+        PhotoApi.cached(this)?.let { p -> PhotoApi.decode(p)?.let { findViewById<android.widget.ImageView>(R.id.photo).setImageBitmap(it) } }
         val grid = findViewById<RecyclerView>(R.id.grid)
-        grid.layoutManager = GridLayoutManager(this, 4)
+        grid.layoutManager = GridLayoutManager(this, 5)
         adapter = AppAdapter(
             onOpen = { app ->
                 if (app.special != null) openSpecial(app.special)
@@ -55,6 +54,6 @@ class AllAppsActivity : ComponentActivity() {
     private fun render() {
         val shown = store.shownPackages(all).toSet()
         adapter.items = all.map { it.copy(visible = it.pkg in shown) } +
-            AppEntry(pkg = "special:amazon", label = Special.AMAZON.label, special = Special.AMAZON)
+            AppStore.special(Special.SETTINGS) + AppStore.special(Special.AMAZON)
     }
 }

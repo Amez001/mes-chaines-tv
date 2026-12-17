@@ -2,16 +2,17 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="22dp"
+    android:layout_marginEnd="10dp"
     android:clickable="true"
     android:clipChildren="false"
     android:focusable="true"
     android:orientation="vertical">
 
+    <!-- Le cadre blanc est dessiné 3 dp autour de la bannière quand l'app est choisie. -->
     <FrameLayout
         android:id="@+id/tile"
-        android:layout_width="176dp"
-        android:layout_height="99dp"
+        android:layout_width="140dp"
+        android:layout_height="82dp"
         android:duplicateParentState="true"
         android:foreground="@drawable/focus_ring"
         android:padding="4dp">
@@ -26,42 +27,42 @@
             android:id="@+id/iconBox"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/glass"
+            android:background="@drawable/tile_glass"
             android:gravity="center"
             android:orientation="vertical"
             android:visibility="gone">
 
             <ImageView
                 android:id="@+id/icon"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
                 android:scaleType="fitCenter" />
 
             <TextView
                 android:id="@+id/iconLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:ellipsize="end"
-                android:fontFamily="@font/readex_regular"
+                android:fontFamily="@font/hanken_regular"
                 android:maxLines="1"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textColor="@color/snow"
-                android:textSize="14sp" />
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:textColor="@color/white"
+                android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
 
     <TextView
         android:id="@+id/label"
-        android:layout_width="176dp"
+        style="@style/OnPhoto"
+        android:layout_width="140dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="9dp"
         android:ellipsize="end"
-        android:fontFamily="@font/readex_regular"
-        android:gravity="center_horizontal"
+        android:fontFamily="@font/hanken_medium"
         android:maxLines="1"
-        android:textColor="@color/snow"
-        android:textSize="15sp"
+        android:paddingStart="4dp"
+        android:textSize="13sp"
         android:visibility="invisible" />
 </LinearLayout>

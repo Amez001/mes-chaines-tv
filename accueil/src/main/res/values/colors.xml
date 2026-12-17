@@ -1,10 +1,7 @@
 <resources>
-    <!-- Le fond est un ciel qui change selon l'heure des prières (voir Sky.kt). -->
-    <color name="night">#07101F</color>
-    <color name="snow">#F7F5F0</color>
-    <color name="snow_soft">#C8F7F5F0</color>
-    <color name="snow_dim">#8CF7F5F0</color>
-    <color name="snow_faint">#4DF7F5F0</color>
-    <color name="sun">#FFD27A</color>
-    <color name="glass">#1FFFFFFF</color>
+    <color name="ink">#141A24</color>
+    <color name="white">#FFFFFF</color>
+    <color name="white_soft">#D9FFFFFF</color>
+    <color name="white_dim">#99FFFFFF</color>
+    <color name="tile_glass">#24FFFFFF</color>
 </resources>

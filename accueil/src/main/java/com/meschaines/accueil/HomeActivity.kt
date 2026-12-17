@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -24,14 +25,15 @@ class HomeActivity : ComponentActivity() {
 
     private lateinit var store: AppStore
     private lateinit var root: View
+    private lateinit var photoView: ImageView
     private lateinit var appsView: RecyclerView
     private lateinit var appAdapter: AppAdapter
     private lateinit var hint: TextView
-    private var sport: List<SportCard> = emptyList()
 
     private var allApps: List<AppEntry> = emptyList()
     private var weather: Weather? = null
-    private var prayers: PrayerDay? = null
+    private var sport: List<SportCard> = emptyList()
+    private var photo: DailyPhoto? = null
     private var tick: Job? = null
 
     private val cache by lazy { getSharedPreferences("cache", Context.MODE_PRIVATE) }
@@ -44,10 +46,11 @@ class HomeActivity : ComponentActivity() {
 
         // Retour sur l'accueil : on reste ici.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { appsView.getChildAt(0)?.requestFocus() }
+            override fun handleOnBackPressed() { focusFirst() }
         })
 
         hint = findViewById(R.id.hint)
+        photoView = findViewById(R.id.photo)
         appsView = findViewById(R.id.apps)
         appsView.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         appAdapter = AppAdapter(onOpen = ::open, onMenu = ::showAppMenu)
@@ -56,12 +59,10 @@ class HomeActivity : ComponentActivity() {
 
         // Affichage immédiat depuis le cache, puis mise à jour en ligne.
         weather = cache.getString("weather", null)?.let { runCatching { WeatherApi.parse(it) }.getOrNull() }
-        prayers = cache.getString("prayers", null)?.let { j ->
-            val key = cache.getString("prayersKey", "").orEmpty()
-            runCatching { PrayerApi.parse(j, key) }.getOrNull()?.takeIf { it.dateKey == PrayerApi.dateKey() }
-        }
         cache.getString("sport", null)?.let { runCatching { sport = decodeSport(it) } }
-        renderHeader()
+        photo = PhotoApi.cached(this)
+        showPhoto()
+        render()
     }
 
     override fun onResume() {
@@ -70,14 +71,13 @@ class HomeActivity : ComponentActivity() {
         hint.visibility = if (HomeRedirectService.isEnabled(this)) View.GONE else View.VISIBLE
         tick?.cancel()
         tick = lifecycleScope.launch {
-            refreshOnline()
             while (isActive) {
-                renderHeader()
-                delay(30_000)
-                if (prayers?.dateKey != PrayerApi.dateKey()) refreshOnline(force = true)
+                refreshOnline()
+                render()
+                delay(60_000)
             }
         }
-        if (appsView.findFocus() == null) appsView.post { appsView.getChildAt(0)?.requestFocus() }
+        if (appsView.findFocus() == null) focusFirst()
     }
 
     override fun onPause() {
@@ -87,13 +87,23 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Bouton Accueil : retour sur la première tuile.
+        // Bouton Accueil : retour sur la première app.
         appsView.scrollToPosition(0)
-        appsView.post { appsView.getChildAt(0)?.requestFocus() }
+        focusFirst()
     }
 
-    private fun renderHeader() {
-        HomeViews.bindAll(root, System.currentTimeMillis(), weather, prayers, sport)
+    private fun focusFirst() = appsView.post { appsView.getChildAt(0)?.requestFocus() }
+
+    private fun render() = HomeViews.bindAll(root, System.currentTimeMillis(), weather, sport, photo?.caption)
+
+    private fun showPhoto() {
+        val p = photo ?: return
+        lifecycleScope.launch {
+            val bmp = withContext(Dispatchers.IO) { PhotoApi.decode(p) } ?: return@launch
+            photoView.alpha = 0f
+            photoView.setImageBitmap(bmp)
+            photoView.animate().alpha(1f).setDuration(600).start()
+        }
     }
 
     private fun refreshApps() {
@@ -103,31 +113,26 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun refreshOnline(force: Boolean = false) {
+    private suspend fun refreshOnline() {
         val now = System.currentTimeMillis()
-        fun stale(key: String, maxAge: Long) = force || now - cache.getLong(key, 0) > maxAge
+        fun stale(key: String, maxAge: Long) = now - cache.getLong(key, 0) > maxAge
 
+        if (stale("photoAt", 30 * 60_000L)) {
+            withContext(Dispatchers.IO) { runCatching { PhotoApi.refresh(this@HomeActivity) }.getOrNull() }
+                ?.let { photo = it; showPhoto() }
+            cache.edit().putLong("photoAt", now).apply()
+        }
         if (stale("weatherAt", 15 * 60_000L)) fetch { httpGet(WeatherApi.URL) }?.let { json ->
             runCatching { WeatherApi.parse(json) }.getOrNull()?.let {
                 weather = it
                 cache.edit().putString("weather", json).putLong("weatherAt", now).apply()
             }
         }
-        val key = PrayerApi.dateKey(now)
-        if (prayers?.dateKey != key) fetch { httpGet(PrayerApi.url(key)) }?.let { json ->
-            runCatching { PrayerApi.parse(json, key) }.getOrNull()?.let {
-                prayers = it
-                cache.edit().putString("prayers", json).putString("prayersKey", key).apply()
-            }
-        }
-        renderHeader()
-
-        if (stale("sportAt", 10 * 60_000L)) {
-            val cards = withContext(Dispatchers.IO) { loadSport() }
-            if (cards != null) {
+        val live = sport.any { it.state == MatchState.LIVE }
+        if (stale("sportAt", if (live) 60_000L else 15 * 60_000L)) {
+            withContext(Dispatchers.IO) { loadSport() }?.let { cards ->
                 sport = cards
                 cache.edit().putString("sport", encodeSport(cards)).putLong("sportAt", now).apply()
-                renderHeader()
             }
         }
     }
@@ -135,7 +140,7 @@ class HomeActivity : ComponentActivity() {
     private suspend fun fetch(block: () -> String): String? =
         withContext(Dispatchers.IO) { runCatching(block).getOrNull() }
 
-    /** Matchs de tes équipes + prochain gala UFC. null si tout a échoué. */
+    /** Matchs du Barça + galas UFC. null si tout a échoué. */
     private suspend fun loadSport(): List<SportCard>? = withContext(Dispatchers.IO) {
         val teamJobs = SportApi.TEAMS.map { t ->
             async {
@@ -145,21 +150,13 @@ class HomeActivity : ComponentActivity() {
                 if (parts.isEmpty()) null else SportApi.pickForTeam(parts.flatten())
             }
         }
-        val ufcJob = async {
-            runCatching { SportApi.parseUfc(httpGet(SportApi.UFC_URL)) }.getOrNull()
-                ?.filter { it.state != MatchState.POST }?.sortedBy { it.time }?.take(1)
-        }
+        val ufcJob = async { runCatching { SportApi.parseUfc(httpGet(SportApi.UFC_URL)) }.getOrNull() }
         val results = teamJobs.awaitAll() + listOf(ufcJob.await())
-        if (results.all { it == null }) return@withContext null
-        val all = results.filterNotNull().flatten().distinctBy { it.id }
-        val live = all.filter { it.state == MatchState.LIVE }
-        val upcoming = all.filter { it.state == MatchState.PRE }.sortedBy { it.time }
-        val past = all.filter { it.state == MatchState.POST }.sortedByDescending { it.time }
-        live + upcoming + past
+        if (results.all { it == null }) null else results.filterNotNull().flatten().distinctBy { it.id }
     }
 
     private fun open(app: AppEntry) {
-        if (app.special != null) openSpecial(app.special) else { openApp(app.pkg) }
+        if (app.special != null) openSpecial(app.special) else openApp(app.pkg)
     }
 
     private fun openApp(pkg: String): Boolean {
@@ -169,7 +166,7 @@ class HomeActivity : ComponentActivity() {
 
     private fun showAppMenu(app: AppEntry, position: Int) {
         if (app.special != null) return
-        val options = arrayOf("◀  Déplacer à gauche", "Déplacer à droite  ▶", "Retirer de l'accueil")
+        val options = arrayOf("Déplacer à gauche", "Déplacer à droite", "Retirer de l'accueil")
         AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
             .setTitle(app.label)
             .setItems(options) { _, which ->
@@ -186,7 +183,7 @@ class HomeActivity : ComponentActivity() {
             .show()
     }
 
-    // Cache simple des cartes sport (une ligne par carte, champs séparés par \u001F).
+    // Cache simple des matchs (une ligne par match, champs séparés par \u001F).
     private fun encodeSport(cards: List<SportCard>) = cards.joinToString("\n") {
         listOf(it.id, it.competition, it.line1, it.line2, it.score1, it.score2, it.time.toString(), it.state.name, it.detail)
             .joinToString("\u001F")

@@ -117,10 +117,10 @@ class AppStore(private val context: Context) {
             return out
         }
 
-        fun specialTiles() = listOf(
-            AppEntry(pkg = "special:all", label = Special.ALL_APPS.label, special = Special.ALL_APPS),
-            AppEntry(pkg = "special:settings", label = Special.SETTINGS.label, special = Special.SETTINGS),
-        )
+        /** Au bout de la rangée de l'accueil : une seule tuile, « Toutes les apps ». */
+        fun specialTiles() = listOf(special(Special.ALL_APPS))
+
+        fun special(s: Special) = AppEntry(pkg = "special:" + s.name, label = s.label, special = s)
     }
 }
 

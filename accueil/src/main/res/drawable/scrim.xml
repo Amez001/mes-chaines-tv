@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Haut : léger voile pour la météo. -->
+    <item android:gravity="top" android:height="200dp">
+        <shape><gradient android:angle="270" android:startColor="#73000000" android:endColor="#00000000" /></shape>
+    </item>
+    <!-- Bas : de plus en plus sombre sous l'heure et les apps. -->
+    <item android:gravity="bottom" android:height="360dp">
+        <shape><gradient android:angle="270" android:startColor="#00000000" android:centerColor="#73000000" android:endColor="#C7000000" /></shape>
+    </item>
+</layer-list>

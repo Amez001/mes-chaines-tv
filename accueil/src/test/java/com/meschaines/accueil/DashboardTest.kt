@@ -5,23 +5,6 @@ import org.junit.Test
 
 class DashboardTest {
 
-    @Test fun prayerParseAndNext() {
-        val json = """{"data":{"timings":{"Fajr":"06:19","Sunrise":"07:45","Dhuhr":"12:14","Asr":"14:24","Maghrib":"16:42","Isha":"18:09 (EST)"},
-            "date":{"hijri":{"day":"08","month":{"number":7,"en":"Rajab"},"year":"1448"}}}}"""
-        val day = PrayerApi.parse(json, "17-12-2026")
-        assertEquals("8 Rajab 1448", day.hijri)
-        assertEquals(18 * 60 + 9, day.prayers.last().minutes)
-        // 13:00 → Asr dans 1 h 24
-        val (p, m) = PrayerApi.next(day, 13 * 60)!!
-        assertEquals("Asr", p.name); assertEquals(84, m)
-        // 07:00 → Chourouk ignoré, Dhohr
-        assertEquals("Dhohr", PrayerApi.next(day, 7 * 60)!!.first.name)
-        // 20:00 → Fajr demain
-        val (p2, m2) = PrayerApi.next(day, 20 * 60)!!
-        assertEquals("Fajr", p2.name); assertEquals(4 * 60 + 6 + 6 * 60 + 13, m2)
-        assertEquals("1 h 24", formatDelay(84))
-    }
-
     @Test fun scheduleParse() {
         val json = """{"events":[
           {"id":"1","date":"2026-07-03T03:00Z","league":{"name":"FIFA World Cup"},
@@ -47,6 +30,22 @@ class DashboardTest {
             "status":{"type":{"state":"pre"}},"competitions":[]}]}"""
         val c = SportApi.parseUfc(json).single()
         assertEquals("UFC Fight Night", c.line1); assertEquals("Rodriguez vs. Garcia", c.line2)
+    }
+
+    @Test fun nextLine() {
+        val now = SportApi.parseDate("2026-12-17T19:35Z")
+        val barca = SportCard("a", "LaLiga", "Barça", "Valencia", time = SportApi.parseDate("2026-12-20T20:00Z"), state = MatchState.PRE)
+        assertEquals("Barça – Valencia, dimanche à 15:00", SportApi.nextLine(listOf(barca), now))
+        val ufc = SportCard("ufc-1", "UFC", "UFC 330", "Jones vs. Aspinall", time = SportApi.parseDate("2026-12-19T03:00Z"), state = MatchState.PRE)
+        assertEquals("UFC, Jones – Aspinall demain à 22:00", SportApi.nextLine(listOf(barca, ufc), now))
+    }
+
+    @Test fun photoParse() {
+        val json = """{"images":[{"startdate":"20261216","url":"/th?id=OHR.Pokljuka_FR-CA8040336460_1920x1080.jpg&rf=x","urlbase":"/th?id=OHR.Pokljuka_FR-CA8040336460",
+            "copyright":"Forêt d'épicéas et montagnes au lever du soleil, Pokljuka, Slovénie (© 24K-Production/Alamy)"}]}"""
+        val i = PhotoApi.parse(json)!!
+        assertEquals("https://www.bing.com/th?id=OHR.Pokljuka_FR-CA8040336460_1920x1080.jpg", i.url)
+        assertEquals("Forêt d'épicéas et montagnes au lever du soleil, Pokljuka, Slovénie", i.caption)
     }
 
     @Test fun weatherParse() {

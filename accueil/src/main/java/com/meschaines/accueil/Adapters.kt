@@ -32,7 +32,7 @@ class AppAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val v = LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false)
         val h = VH(v)
-        val r = 9 * parent.resources.displayMetrics.density
+        val r = 6 * parent.resources.displayMetrics.density
         h.banner.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, o: Outline) = o.setRoundRect(0, 0, view.width, view.height, r)
         }
@@ -54,7 +54,7 @@ class AppAdapter(
             h.iconLabel.text = app.label
         }
         h.label.text = if (gridMode && !app.visible && app.special == null) "${app.label} (pas sur l'accueil)" else app.label
-        val rest = if (gridMode && !app.visible) 0.45f else 0.78f
+        val rest = if (gridMode && !app.visible) 0.4f else 0.86f
         applyFocus(h, h.itemView.isFocused, rest, animate = false)
         h.itemView.setOnFocusChangeListener { _, has -> applyFocus(h, has, rest, animate = true) }
         h.itemView.setOnClickListener { onOpen(app) }
@@ -71,7 +71,7 @@ class AppAdapter(
         val a = if (has) 1f else rest
         // Le nom n'apparaît que sous l'app choisie (toujours visible dans la grille).
         h.label.visibility = if (has || gridMode) View.VISIBLE else View.INVISIBLE
-        h.label.alpha = if (has) 1f else 0.7f
+        h.label.alpha = if (has) 1f else 0.75f
         if (animate) {
             h.tile.animate().scaleX(s).scaleY(s).alpha(a).setDuration(160).start()
         } else {

@@ -10,7 +10,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 val TORONTO: TimeZone = TimeZone.getTimeZone("America/Toronto")
-/** Montréal (météo et prières). Même fuseau que Toronto. */
+/** Montréal (météo). Même fuseau que Toronto. */
 const val CITY = "Montréal"
 private const val LAT = "45.5019"
 private const val LON = "-73.5674"
@@ -89,71 +89,6 @@ object WeatherApi {
         else -> "🌡️" to ""
     }
 }
-
-// ---------- Prière (Aladhan, méthode ISNA) ----------
-
-data class Prayer(val name: String, val minutes: Int, val isPrayer: Boolean = true)
-data class PrayerDay(val dateKey: String, val prayers: List<Prayer>, val hijri: String)
-
-object PrayerApi {
-    private val NAMES = listOf(
-        "Fajr" to "Fajr", "Sunrise" to "Chourouk", "Dhuhr" to "Dhohr",
-        "Asr" to "Asr", "Maghrib" to "Maghrib", "Isha" to "Icha",
-    )
-    private val HIJRI_MONTHS = listOf(
-        "Mouharram", "Safar", "Rabi al-awal", "Rabi ath-thani", "Joumada al-oula", "Joumada ath-thania",
-        "Rajab", "Chaabane", "Ramadan", "Chawwal", "Dhou al-qi'da", "Dhou al-hijja",
-    )
-
-    fun dateKey(now: Long = System.currentTimeMillis()): String =
-        SimpleDateFormat("dd-MM-yyyy", Locale.US).apply { timeZone = TORONTO }.format(now)
-
-    fun url(dateKey: String) =
-        "https://api.aladhan.com/v1/timings/$dateKey?latitude=$LAT&longitude=$LON&method=2"
-
-    fun parse(json: String, dateKey: String): PrayerDay {
-        val data = JSONObject(json).getJSONObject("data")
-        val t = data.getJSONObject("timings")
-        val prayers = NAMES.map { (key, fr) ->
-            Prayer(fr, toMinutes(t.getString(key)), isPrayer = key != "Sunrise")
-        }
-        val h = data.optJSONObject("date")?.optJSONObject("hijri")
-        val hijri = if (h == null) "" else {
-            val m = h.optJSONObject("month")?.optInt("number", 0) ?: 0
-            val month = HIJRI_MONTHS.getOrNull(m - 1) ?: h.optJSONObject("month")?.optString("en").orEmpty()
-            "${h.optString("day").trimStart('0')} $month ${h.optString("year")}"
-        }
-        return PrayerDay(dateKey, prayers, hijri)
-    }
-
-    /** "06:19" ou "06:19 (EST)" → minutes depuis minuit. */
-    fun toMinutes(s: String): Int {
-        val hm = s.trim().substringBefore(' ').split(':')
-        return hm[0].toInt() * 60 + hm[1].toInt()
-    }
-
-    /** Prochaine prière (Chourouk exclu) et minutes restantes. Après Icha : Fajr du lendemain. */
-    fun next(day: PrayerDay, nowMinutes: Int): Pair<Prayer, Int>? {
-        val list = day.prayers.filter { it.isPrayer }
-        if (list.isEmpty()) return null
-        val upcoming = list.firstOrNull { it.minutes > nowMinutes }
-        return if (upcoming != null) upcoming to (upcoming.minutes - nowMinutes)
-        else list.first() to (list.first().minutes + 24 * 60 - nowMinutes)
-    }
-}
-
-fun minutesNowToronto(now: Long = System.currentTimeMillis()): Int {
-    val c = Calendar.getInstance(TORONTO).apply { timeInMillis = now }
-    return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
-}
-
-fun formatDelay(min: Int): String = when {
-    min < 60 -> "$min min"
-    min % 60 == 0 -> "${min / 60} h"
-    else -> "${min / 60} h ${"%02d".format(min % 60)}"
-}
-
-fun formatHm(min: Int) = "%02d:%02d".format((min / 60) % 24, min % 60)
 
 // ---------- Sport (ESPN, données publiques) ----------
 
@@ -328,40 +263,37 @@ object SportApi {
 
     private fun fmt(p: String, t: Long) = SimpleDateFormat(p, Locale.FRENCH).apply { timeZone = TORONTO }.format(t)
 
-    /** « Aujourd'hui 15:00 », « Demain 20:45 », « Samedi 15:00 », « 16 janv. 17:00 ». */
-    fun whenLabel(t: Long, now: Long = System.currentTimeMillis()): String {
+    /** « aujourd'hui à 15:00 », « demain à 20:45 », « dimanche à 15:00 », « le 16 janvier à 17:00 ». */
+    fun whenPhrase(t: Long, now: Long = System.currentTimeMillis()): String {
         val hm = fmt("HH:mm", t)
         return when ((dayIndex(t) - dayIndex(now)).toInt()) {
-            0 -> "Aujourd'hui $hm"
-            1 -> "Demain $hm"
-            in 2..6 -> fmt("EEEE", t).replaceFirstChar { it.uppercase() } + " $hm"
-            else -> fmt("d MMM", t) + " $hm"
+            0 -> "aujourd'hui à $hm"
+            1 -> "demain à $hm"
+            in 2..6 -> fmt("EEEE", t) + " à $hm"
+            else -> "le " + fmt("d MMMM", t) + " à $hm"
         }
     }
 
     fun isUfc(c: SportCard) = c.id.startsWith("ufc-")
 
-    /** Trois infos au plus : match en cours ou prochain match, dernier résultat, prochain gala UFC. */
-    fun forStrip(cards: List<SportCard>): List<SportCard> {
+    /**
+     * Une seule ligne sous la date : le Barça en direct, sinon son prochain match.
+     * Le gala UFC passe devant s'il a lieu avant, dans les 2 jours.
+     */
+    fun nextLine(cards: List<SportCard>, now: Long = System.currentTimeMillis()): String? {
         val foot = cards.filter { !isUfc(it) }
-        val current = foot.firstOrNull { it.state == MatchState.LIVE }
-            ?: foot.filter { it.state == MatchState.PRE }.minByOrNull { it.time }
-        val last = foot.filter { it.state == MatchState.POST }.maxByOrNull { it.time }
+        foot.firstOrNull { it.state == MatchState.LIVE }?.let {
+            return "${it.line1} ${it.score1} – ${it.score2} ${it.line2}, en direct"
+        }
+        val match = foot.filter { it.state == MatchState.PRE && it.time > now - 2 * 3600_000L }.minByOrNull { it.time }
         val ufc = cards.filter { isUfc(it) && it.state != MatchState.POST }.minByOrNull { it.time }
-        return listOfNotNull(current, last, ufc)
-    }
-
-    fun headline(c: SportCard): String = when {
-        isUfc(c) -> c.line2.replace(" vs. ", " – ").replace(" vs ", " – ").ifBlank { c.line1 }
-        c.state == MatchState.PRE -> "${c.line1} – ${c.line2}"
-        else -> "${c.line1} ${c.score1} – ${c.score2} ${c.line2}"
-    }
-
-    fun subline(c: SportCard, now: Long = System.currentTimeMillis()): String = when {
-        c.state == MatchState.LIVE -> "En direct" + (c.detail.takeIf { it.isNotBlank() }?.let { ", $it" } ?: "")
-        isUfc(c) -> "${c.line1}, ${whenLabel(c.time, now)}"
-        c.state == MatchState.POST -> listOf(c.competition, fmt("d MMM", c.time)).filter { it.isNotBlank() }.joinToString(", ")
-        else -> listOf(whenLabel(c.time, now), c.competition).filter { it.isNotBlank() }.joinToString(", ")
+        if (ufc != null && ufc.time - now < 2 * 86_400_000L && (match == null || ufc.time < match.time)) {
+            val fight = ufc.line2.replace(" vs. ", " – ").replace(" vs ", " – ").ifBlank { ufc.line1 }
+            return if (ufc.state == MatchState.LIVE) "UFC en direct, $fight" else "UFC, $fight ${whenPhrase(ufc.time, now)}"
+        }
+        if (match != null) return "${match.line1} – ${match.line2}, ${whenPhrase(match.time, now)}"
+        val last = foot.filter { it.state == MatchState.POST }.maxByOrNull { it.time } ?: return null
+        return if (now - last.time < 86_400_000L) "${last.line1} ${last.score1} – ${last.score2} ${last.line2}, terminé" else null
     }
 
     private fun dayIndex(t: Long): Long {

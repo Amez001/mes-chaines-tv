@@ -1,47 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/ink">
 
-    <View
-        android:id="@+id/sky"
+    <ImageView
+        android:id="@+id/photo"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:alpha="0.35"
+        android:scaleType="centerCrop" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingStart="56dp"
-        android:paddingTop="40dp"
-        android:paddingEnd="56dp">
+        android:paddingStart="46dp"
+        android:paddingTop="36dp"
+        android:paddingEnd="46dp">
 
         <TextView
+            style="@style/OnPhoto"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/readex_light"
+            android:fontFamily="@font/hanken_light"
             android:text="Toutes les apps"
-            android:textColor="@color/snow"
-            android:textSize="40sp" />
+            android:textSize="34sp" />
 
         <TextView
+            style="@style/OnPhoto"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:fontFamily="@font/readex_light"
+            android:alpha="0.7"
+            android:fontFamily="@font/hanken_light"
             android:text="Appuie longtemps sur OK pour ajouter une app à l'accueil ou l'en retirer."
-            android:textColor="@color/snow_dim"
-            android:textSize="16sp" />
+            android:textSize="14sp" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/grid"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginStart="-10dp"
+            android:layout_marginStart="-3dp"
             android:layout_marginTop="18dp"
             android:clipToPadding="false"
-            android:paddingStart="10dp"
-            android:paddingTop="12dp"
+            android:paddingTop="8dp"
             android:paddingBottom="40dp" />
     </LinearLayout>
 </FrameLayout>
