@@ -23,6 +23,7 @@ data class Category(
     val label: String,
     val icon: String,
     val paths: List<String>,
+    val section: String? = null,
     val filter: ((Channel) -> Boolean)? = null,
 ) {
     val isFavorites get() = id == FAVORITES_ID
@@ -32,11 +33,11 @@ data class Category(
 
         val ALL = listOf(
             Category(FAVORITES_ID, "Favoris", "★", emptyList()),
-            Category("dz", "Algérie", "🇩🇿", listOf("countries/dz.m3u")),
+            Category("dz", "Algérie", "🇩🇿", listOf("countries/dz.m3u"), section = "Pays"),
             Category("ma", "Maroc", "🇲🇦", listOf("countries/ma.m3u")),
             Category("fr", "France", "🇫🇷", listOf("countries/fr.m3u")),
             Category("ca", "Canada", "🇨🇦", listOf("countries/ca.m3u")),
-            Category("bein", "beIN Sports", "📡", listOf("categories/sports.m3u", "countries/fr.m3u", "countries/ma.m3u", "countries/dz.m3u")) {
+            Category("bein", "beIN Sports", "📡", listOf("categories/sports.m3u", "countries/fr.m3u", "countries/ma.m3u", "countries/dz.m3u"), section = "Sport") {
                 it.name.contains("bein", ignoreCase = true)
             },
             Category("foot", "Foot", "⚽", listOf("categories/sports.m3u")) { ch ->
@@ -121,13 +122,23 @@ object M3uParser {
             name = name.ifBlank { rawName },
             url = url,
             logo = attrs["tvg-logo"]?.takeIf { it.isNotBlank() },
-            group = attrs["group-title"]?.split(';')?.firstOrNull(),
+            group = attrs["group-title"]?.split(';')?.firstOrNull()?.let { GROUPS_FR[it.lowercase()] ?: it },
             quality = quality,
             tags = tags,
             userAgent = ua?.takeIf { it.isNotBlank() },
             referrer = ref?.takeIf { it.isNotBlank() },
         )
     }
+
+    private val GROUPS_FR = mapOf(
+        "kids" to "Jeunesse", "news" to "Info", "general" to "Généraliste", "religious" to "Religion",
+        "sports" to "Sport", "entertainment" to "Divertissement", "movies" to "Films", "music" to "Musique",
+        "documentary" to "Documentaire", "cooking" to "Cuisine", "series" to "Séries", "culture" to "Culture",
+        "education" to "Éducation", "lifestyle" to "Art de vivre", "comedy" to "Humour", "business" to "Économie",
+        "travel" to "Voyage", "family" to "Famille", "animation" to "Animation", "classic" to "Classiques",
+        "auto" to "Auto", "outdoor" to "Plein air", "science" to "Science", "weather" to "Météo",
+        "shop" to "Shopping", "legislative" to "Parlement", "relax" to "Détente", "undefined" to "",
+    )
 
     private fun translateTag(t: String) = when (t.lowercase()) {
         "not 24/7" -> "pas 24h/24"

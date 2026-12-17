@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
         val start = if (favUrls.isNotEmpty()) 0 else 1
         selectCategory(start)
         categoriesView.post {
-            categoriesView.findViewHolderForAdapterPosition(start)?.itemView?.requestFocus()
+            categoriesView.findViewHolderForAdapterPosition(categoryAdapter.rowOf(start))?.itemView?.requestFocus()
         }
     }
 
@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_BACK && (inGrid || focused == search)) {
-            categoriesView.findViewHolderForAdapterPosition(current)?.itemView?.requestFocus()
+            categoriesView.findViewHolderForAdapterPosition(categoryAdapter.rowOf(current))?.itemView?.requestFocus()
             return true
         }
         return super.onKeyDown(keyCode, event)

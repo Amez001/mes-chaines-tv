@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="315" android:startColor="@color/accent" android:endColor="@color/accent2" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_play" android:left="9dp" android:top="9dp" android:right="9dp" android:bottom="9dp" />
+</layer-list>

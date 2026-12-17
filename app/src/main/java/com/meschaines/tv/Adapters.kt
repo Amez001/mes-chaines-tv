@@ -12,35 +12,61 @@ class CategoryAdapter(
     private val items: List<Category>,
     private val onFocus: (Int) -> Unit,
     private val onClick: (Int) -> Unit,
-) : RecyclerView.Adapter<CategoryAdapter.VH>() {
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    /** Lignes affichées : un en-tête de section (String) ou l'index d'une catégorie (Int). */
+    private val rows: List<Any> = buildList {
+        items.forEachIndexed { i, c ->
+            c.section?.let { add(it) }
+            add(i)
+        }
+    }
+
+    fun rowOf(categoryIndex: Int) = rows.indexOf(categoryIndex)
 
     var selected = -1
         set(value) {
             val old = field; field = value
-            if (old >= 0) notifyItemChanged(old)
-            if (value >= 0) notifyItemChanged(value)
+            if (old >= 0) notifyItemChanged(rowOf(old))
+            if (value >= 0) notifyItemChanged(rowOf(value))
         }
 
-    class VH(v: View) : RecyclerView.ViewHolder(v) {
+    class CatVH(v: View) : RecyclerView.ViewHolder(v) {
         val icon: TextView = v.findViewById(R.id.icon)
         val name: TextView = v.findViewById(R.id.name)
+        val bar: View = v.findViewById(R.id.bar)
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_category, parent, false))
+    class HeaderVH(v: View) : RecyclerView.ViewHolder(v) {
+        val title: TextView = v.findViewById(R.id.section)
+    }
 
-    override fun getItemCount() = items.size
+    override fun getItemViewType(position: Int) = if (rows[position] is String) 0 else 1
 
-    override fun onBindViewHolder(h: VH, position: Int) {
-        val c = items[position]
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inf = LayoutInflater.from(parent.context)
+        return if (viewType == 0) HeaderVH(inf.inflate(R.layout.item_section, parent, false))
+        else CatVH(inf.inflate(R.layout.item_category, parent, false))
+    }
+
+    override fun getItemCount() = rows.size
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val row = rows[position]
+        if (holder is HeaderVH) {
+            holder.title.text = (row as String).uppercase()
+            return
+        }
+        val h = holder as CatVH
+        val index = row as Int
+        val c = items[index]
         h.icon.text = c.icon
         h.name.text = c.label
-        h.itemView.isSelected = position == selected
-        h.itemView.setOnFocusChangeListener { v, has ->
-            h.name.setTextColor(if (has) 0xFF111111.toInt() else v.context.getColor(R.color.text))
-            if (has) onFocus(h.bindingAdapterPosition)
-        }
-        h.itemView.setOnClickListener { onClick(h.bindingAdapterPosition) }
+        val isSel = index == selected
+        h.itemView.isSelected = isSel
+        h.bar.visibility = if (isSel) View.VISIBLE else View.INVISIBLE
+        h.itemView.setOnFocusChangeListener { _, has -> if (has) onFocus(index) }
+        h.itemView.setOnClickListener { onClick(index) }
     }
 }
 
@@ -48,6 +74,7 @@ class ChannelAdapter(
     private val onClick: (Int) -> Unit,
     private val onLongClick: (Int) -> Unit,
     private val isFav: (Channel) -> Boolean,
+    private val logoOverride: ((ImageView, Channel, Int) -> Unit)? = null,
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
 
     var items: List<Channel> = emptyList()
@@ -82,7 +109,9 @@ class ChannelAdapter(
         h.name.text = c.name
         h.sub.text = c.subtitle
         h.fav.visibility = if (isFav(c)) View.VISIBLE else View.GONE
-        if (c.logo != null) {
+        if (logoOverride != null) {
+            logoOverride.invoke(h.logo, c, position)
+        } else if (c.logo != null) {
             h.logo.load(c.logo) {
                 crossfade(true)
                 placeholder(R.drawable.ic_tv)
