@@ -1,0 +1,26 @@
+# Mes Chaînes TV
+
+App Fire TV / Android TV pour regarder les chaînes publiques des listes [iptv-org](https://github.com/iptv-org/iptv), avec des catégories : Favoris, Algérie, Maroc, France, Canada, beIN Sports, Sport & Foot.
+
+## Installer sur le Fire TV Stick
+
+1. **Paramètres > Mon Fire TV > À propos** : clique 7 fois sur le nom de l'appareil pour activer le mode développeur.
+2. Installe l'app **Downloader** depuis la recherche du Fire TV.
+3. **Paramètres > Mon Fire TV > Options pour les développeurs > Installer des applications inconnues** : active **Downloader**.
+4. Dans Downloader, tape ce lien puis **Installer** :
+
+   ```
+   https://github.com/Amez001/mes-chaines-tv/raw/main/apk/MesChainesTV.apk
+   ```
+
+## Utilisation à la télécommande
+
+- **Gauche** : catégories. **Droite** : chaînes. **OK** : regarder.
+- **Appui long sur OK** (ou ☰) : ajouter / retirer des favoris.
+- Pendant la lecture : **▲ ▼** changer de chaîne, **OK** infos, **Retour** revenir à la liste.
+
+Les listes sont chargées en direct depuis iptv-org à chaque ouverture. Ce sont des flux publics : certaines chaînes peuvent être coupées ou géo-bloquées.
+
+## Compiler
+
+Android SDK 35, puis `gradle assembleRelease` (signature via un `keystore.properties` non versionné).
