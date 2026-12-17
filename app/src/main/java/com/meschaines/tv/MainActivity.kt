@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private var allChannels: List<Channel> = emptyList()
     private var favUrls: Set<String> = emptySet()
     private var loadJob: Job? = null
+    private var checking: String? = null
     private var focusJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -135,6 +136,15 @@ class MainActivity : ComponentActivity() {
             result.onSuccess { list ->
                 allChannels = list
                 applyFilter()
+                if (!cat.isFavorites) {
+                    Health.checkAll(applicationContext, list) { done, total ->
+                        if (current != pos) return@checkAll
+                        checking = if (done < total) "Vérification des chaînes… $done / $total" else null
+                        if (done == total) refreshKeepingFocus() else updateStatus()
+                    }
+                    checking = null
+                    updateStatus()
+                }
             }.onFailure {
                 allChannels = emptyList()
                 channelAdapter.submit(emptyList())
@@ -145,15 +155,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var hiddenCount = 0
+
+    /** Chaînes affichées : on masque celles qui ne répondent pas, sauf les favoris. */
+    private fun visibleChannels(): List<Channel> {
+        val cat = categories.getOrNull(current)
+        val alive = if (cat?.isFavorites == true) allChannels
+        else allChannels.filter { Health.cached(this, it.url) != false || it.url in favUrls }
+        hiddenCount = allChannels.size - alive.size
+        val q = search.text.toString().trim()
+        return if (q.isEmpty()) alive else alive.filter { it.name.contains(q, ignoreCase = true) }
+    }
+
+    private fun refreshKeepingFocus() {
+        val focused = currentFocus?.let { channelsView.findContainingItemView(it) }
+        val pos = focused?.let { channelsView.getChildAdapterPosition(it) } ?: -1
+        applyFilter()
+        if (pos >= 0) channelsView.post {
+            val p = pos.coerceAtMost(channelAdapter.itemCount - 1)
+            if (p >= 0) {
+                channelsView.scrollToPosition(p)
+                channelsView.post { channelsView.findViewHolderForAdapterPosition(p)?.itemView?.requestFocus() }
+            }
+        }
+    }
+
+    private fun updateStatus() {
+        val q = search.text.toString().trim()
+        val n = channelAdapter.itemCount
+        val base = if (q.isNotEmpty()) "$n résultat(s) pour « $q »" else "$n chaîne(s)"
+        status.text = listOfNotNull(
+            base,
+            hiddenCount.takeIf { it > 0 }?.let { "$it hors ligne masquée(s)" },
+            checking,
+        ).joinToString("  ·  ")
+    }
+
     private fun applyFilter() {
         val q = search.text.toString().trim()
-        val list = if (q.isEmpty()) allChannels else allChannels.filter { it.name.contains(q, ignoreCase = true) }
+        val list = visibleChannels()
         channelAdapter.submit(list)
         val cat = categories.getOrNull(current) ?: return
-        status.text = when {
-            q.isNotEmpty() -> "${list.size} résultat(s) pour « $q »"
-            else -> "${list.size} chaîne(s)"
-        }
+        updateStatus()
         if (list.isEmpty()) {
             empty.text = when {
                 q.isNotEmpty() -> "Aucune chaîne trouvée."

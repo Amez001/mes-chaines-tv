@@ -78,6 +78,7 @@ class PlayerActivity : ComponentActivity() {
         override fun onPlaybackStateChanged(state: Int) {
             buffering.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
             if (state == Player.STATE_READY) {
+                channels.getOrNull(index)?.let { Health.mark(applicationContext, it.url, true) }
                 error.visibility = View.GONE
                 retried = false
             }
@@ -92,6 +93,7 @@ class PlayerActivity : ComponentActivity() {
                 return
             }
             buffering.visibility = View.GONE
+            channels.getOrNull(index)?.let { Health.mark(applicationContext, it.url, false) }
             error.text = "Cette chaîne est indisponible pour le moment.\n▲ ▼ pour changer de chaîne, Retour pour revenir à la liste."
             error.visibility = View.VISIBLE
             showOverlay()
