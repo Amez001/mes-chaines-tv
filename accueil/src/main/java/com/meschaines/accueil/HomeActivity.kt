@@ -26,9 +26,8 @@ class HomeActivity : ComponentActivity() {
     private lateinit var root: View
     private lateinit var appsView: RecyclerView
     private lateinit var appAdapter: AppAdapter
-    private lateinit var sportAdapter: SportAdapter
-    private lateinit var sportStatus: TextView
     private lateinit var hint: TextView
+    private var sport: List<SportCard> = emptyList()
 
     private var allApps: List<AppEntry> = emptyList()
     private var weather: Weather? = null
@@ -49,18 +48,11 @@ class HomeActivity : ComponentActivity() {
         })
 
         hint = findViewById(R.id.hint)
-        sportStatus = findViewById(R.id.sportStatus)
         appsView = findViewById(R.id.apps)
         appsView.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         appAdapter = AppAdapter(onOpen = ::open, onMenu = ::showAppMenu)
         appsView.adapter = appAdapter
         appsView.itemAnimator = null
-
-        val sportView = findViewById<RecyclerView>(R.id.sport)
-        sportView.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-        sportAdapter = SportAdapter { openApp("com.meschaines.tv") }
-        sportView.adapter = sportAdapter
-        sportView.itemAnimator = null
 
         // Affichage immédiat depuis le cache, puis mise à jour en ligne.
         weather = cache.getString("weather", null)?.let { runCatching { WeatherApi.parse(it) }.getOrNull() }
@@ -68,7 +60,7 @@ class HomeActivity : ComponentActivity() {
             val key = cache.getString("prayersKey", "").orEmpty()
             runCatching { PrayerApi.parse(j, key) }.getOrNull()?.takeIf { it.dateKey == PrayerApi.dateKey() }
         }
-        cache.getString("sport", null)?.let { runCatching { sportAdapter.items = decodeSport(it) } }
+        cache.getString("sport", null)?.let { runCatching { sport = decodeSport(it) } }
         renderHeader()
     }
 
@@ -76,7 +68,6 @@ class HomeActivity : ComponentActivity() {
         super.onResume()
         refreshApps()
         hint.visibility = if (HomeRedirectService.isEnabled(this)) View.GONE else View.VISIBLE
-        hint.text = "Le bouton Accueil ouvre encore le menu Amazon : active « Mon Accueil » dans Paramètres > Accessibilité."
         tick?.cancel()
         tick = lifecycleScope.launch {
             refreshOnline()
@@ -102,10 +93,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun renderHeader() {
-        val now = System.currentTimeMillis()
-        HomeViews.bindDate(root, now, prayers?.hijri)
-        HomeViews.bindWeather(root, weather)
-        HomeViews.bindPrayers(root, prayers, minutesNowToronto(now))
+        HomeViews.bindAll(root, System.currentTimeMillis(), weather, prayers, sport)
     }
 
     private fun refreshApps() {
@@ -135,16 +123,11 @@ class HomeActivity : ComponentActivity() {
         renderHeader()
 
         if (stale("sportAt", 10 * 60_000L)) {
-            if (sportAdapter.items.isEmpty()) sportStatus.text = "Chargement…"
             val cards = withContext(Dispatchers.IO) { loadSport() }
             if (cards != null) {
-                sportAdapter.items = cards
+                sport = cards
                 cache.edit().putString("sport", encodeSport(cards)).putLong("sportAt", now).apply()
-            }
-            sportStatus.text = when {
-                sportAdapter.items.isNotEmpty() -> ""
-                cards == null -> "Pas de connexion"
-                else -> "Aucun match prévu"
+                renderHeader()
             }
         }
     }
@@ -176,12 +159,12 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun open(app: AppEntry) {
-        if (app.special != null) openSpecial(app.special) else openApp(app.pkg)
+        if (app.special != null) openSpecial(app.special) else { openApp(app.pkg) }
     }
 
-    private fun openApp(pkg: String) {
-        val i = store.launchIntent(pkg) ?: return
-        runCatching { startActivity(i) }
+    private fun openApp(pkg: String): Boolean {
+        val i = store.launchIntent(pkg) ?: return false
+        return runCatching { startActivity(i) }.isSuccess
     }
 
     private fun showAppMenu(app: AppEntry, position: Int) {

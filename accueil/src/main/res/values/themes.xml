@@ -1,9 +1,9 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:colorPrimary">@color/panel</item>
-        <item name="android:textColor">@color/text</item>
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">@color/sun</item>
+        <item name="android:textColor">@color/snow</item>
+        <item name="android:fontFamily">@font/readex_regular</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

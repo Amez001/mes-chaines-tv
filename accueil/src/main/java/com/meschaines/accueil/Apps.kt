@@ -15,10 +15,10 @@ data class AppEntry(
     val visible: Boolean = true,
 )
 
-enum class Special(val label: String, val glyph: String) {
-    ALL_APPS("Toutes les apps", "▦"),
-    SETTINGS("Paramètres", "⚙"),
-    AMAZON("Menu Amazon", "⌂"),
+enum class Special(val label: String, val icon: Int) {
+    ALL_APPS("Toutes les apps", R.drawable.ic_all_apps),
+    SETTINGS("Paramètres", R.drawable.ic_settings),
+    AMAZON("Menu Amazon", R.drawable.ic_amazon_home),
 }
 
 /** Apps installées, ordre et choix de ce qui s'affiche sur l'accueil. */
@@ -97,12 +97,16 @@ class AppStore(private val context: Context) {
 
         val AMAZON_LAUNCHERS = setOf("com.amazon.tv.launcher", "com.amazon.firehomestarter")
 
-        /** Tes apps : Mes Chaînes TV, Netflix, YouTube, Prime Video (dans cet ordre). */
+        const val TABLEAU = "com.meschaines.tableau"
+
+        /** Tes apps : Mes Chaînes TV, Mon Tableau, Netflix, YouTube, Prime Video, TSN (dans cet ordre). */
         private val FAVORITES: List<(String, String) -> Boolean> = listOf(
             { p, _ -> p == "com.meschaines.tv" },
+            { p, _ -> p == TABLEAU },
             { p, l -> p == "com.netflix.ninja" || l.equals("Netflix", true) },
             { p, l -> p == "com.amazon.firetv.youtube" || p == "com.google.android.youtube.tv" || l.equals("YouTube", true) },
-            { p, l -> p == "com.amazon.avod" || p == "com.amazon.avod.thirdpartyclient" || l.contains("Prime Video", true) },
+            { p, l -> p == "com.amazon.firebat" || p == "com.amazon.avod" || p == "com.amazon.avod.thirdpartyclient" || l.contains("Prime Video", true) },
+            { p, _ -> p == "ca.tsn.mobile.android" },
         )
 
         fun defaultSelection(apps: List<Pair<String, String>>): List<String> {

@@ -30,9 +30,9 @@ Android SDK 35, puis `gradle assembleRelease` (signature via un `keystore.proper
 
 # Mon Accueil
 
-Écran d'accueil léger pour le Fire TV (module `accueil/`) : heure, météo de Toronto, heures de prière, tes apps (Mes Chaînes TV, Netflix, YouTube, Prime Video) et les matchs de tes équipes + UFC.
+Écran d'accueil léger pour le Fire TV (module `accueil/`) : le fond suit le ciel de la journée, les prières de Montréal sur une ligne d’horizon, tes apps, le Barça et l’UFC.
 
-![Mon Accueil](docs/ecran-accueil.png)
+![Mon Accueil](docs/accueil.png)
 
 Fire OS ne permet pas de changer l'écran d'accueil : le service d'accessibilité `HomeRedirectService` voit le menu Amazon s'ouvrir et affiche Mon Accueil par-dessus. À activer une fois depuis un PC :
 

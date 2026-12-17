@@ -61,11 +61,11 @@ class DashboardTest {
     @Test fun defaultApps() {
         val apps = listOf(
             "com.amazon.avod.thirdpartyclient" to "Prime Video", "com.spotify.tv.android" to "Spotify",
-            "com.netflix.ninja" to "Netflix", "com.meschaines.tv" to "Mes Chaînes TV",
+            "com.netflix.ninja" to "Netflix", "com.meschaines.tv" to "Mes Chaînes TV", "com.meschaines.tableau" to "Mon Tableau",
             "com.amazon.firetv.youtube" to "YouTube", "com.facebook.katana" to "Facebook",
         )
         assertEquals(
-            listOf("com.meschaines.tv", "com.netflix.ninja", "com.amazon.firetv.youtube", "com.amazon.avod.thirdpartyclient"),
+            listOf("com.meschaines.tv", "com.meschaines.tableau", "com.netflix.ninja", "com.amazon.firetv.youtube", "com.amazon.avod.thirdpartyclient"),
             AppStore.defaultSelection(apps)
         )
     }

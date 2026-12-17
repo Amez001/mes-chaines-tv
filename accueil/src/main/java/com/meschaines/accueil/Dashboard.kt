@@ -10,8 +10,10 @@ import java.util.Locale
 import java.util.TimeZone
 
 val TORONTO: TimeZone = TimeZone.getTimeZone("America/Toronto")
-private const val LAT = "43.6532"
-private const val LON = "-79.3832"
+/** Montréal (météo et prières). Même fuseau que Toronto. */
+const val CITY = "Montréal"
+private const val LAT = "45.5019"
+private const val LON = "-73.5674"
 
 // ---------- Réseau ----------
 
@@ -175,8 +177,7 @@ data class Team(val name: String, val espnId: String, val league: String)
 object SportApi {
     /** Tes équipes. Calendrier complet (toutes compétitions) via la ligue principale. */
     val TEAMS = listOf(
-        Team("Algérie", "624", "fifa.world"),
-        Team("Maroc", "2869", "fifa.world"),
+        Team("FC Barcelone", "83", "all"),
     )
 
     private const val BASE = "https://site.api.espn.com/apis/site/v2/sports"
@@ -189,6 +190,7 @@ object SportApi {
     const val UFC_URL = "$BASE/mma/ufc/scoreboard"
 
     private val FR = mapOf(
+        "Barcelona" to "Barça", "Atletico Madrid" to "Atlético", "Atlético Madrid" to "Atlético", "Bayern Munich" to "Bayern",
         "Algeria" to "Algérie", "Morocco" to "Maroc", "Tunisia" to "Tunisie", "Egypt" to "Égypte",
         "Senegal" to "Sénégal", "Cameroon" to "Cameroun", "Ivory Coast" to "Côte d'Ivoire",
         "Nigeria" to "Nigeria", "Ghana" to "Ghana", "Mali" to "Mali", "South Africa" to "Afrique du Sud",
@@ -209,7 +211,8 @@ object SportApi {
 
     private val LEAGUES = mapOf(
         "FIFA World Cup" to "Coupe du monde", "FIFA World Cup Qualifying - CAF" to "Qualif. Mondial",
-        "International Friendly" to "Match amical", "Africa Cup of Nations" to "CAN",
+        "International Friendly" to "Match amical", "Spanish LALIGA" to "LaLiga", "Spanish LaLiga" to "LaLiga",
+        "UEFA Champions League" to "Ligue des champions", "Spanish Copa del Rey" to "Coupe du Roi", "Spanish Supercopa" to "Supercoupe", "Africa Cup of Nations" to "CAN",
         "Africa Cup of Nations Qualifying" to "Qualif. CAN", "FIFA Arab Cup" to "Coupe arabe",
     )
 
@@ -269,14 +272,14 @@ object SportApi {
         else -> MatchState.PRE
     }
 
-    /** Pour une équipe : le dernier résultat, le match en cours, et les 2 prochains. */
+    /** Pour une équipe : le match en cours, les 2 derniers résultats et les 2 prochains. */
     fun pickForTeam(cards: List<SportCard>, now: Long = System.currentTimeMillis()): List<SportCard> {
         val unique = cards.distinctBy { it.id }
         val live = unique.filter { it.state == MatchState.LIVE }
-        val last = unique.filter { it.state == MatchState.POST }.maxByOrNull { it.time }
+        val last = unique.filter { it.state == MatchState.POST }.sortedByDescending { it.time }.take(2)
         val next = unique.filter { it.state == MatchState.PRE && it.time > now - 3 * 3600_000L }
             .sortedBy { it.time }.take(2)
-        return live + listOfNotNull(last) + next
+        return live + last + next
     }
 
     /** Événements UFC : la carte principale (« X vs. Y ») du prochain gala. */
@@ -292,7 +295,7 @@ object SportApi {
                 .ifBlank { mainEvent(e.optJSONArray("competitions")) }
             out += SportCard(
                 id = "ufc-" + e.optString("id"),
-                competition = "MMA · UFC",
+                competition = "UFC",
                 line1 = head,
                 line2 = main,
                 time = parseDate(e.optString("date")),
@@ -323,25 +326,42 @@ object SportApi {
         return 0
     }
 
-    /** Libellé court de la date : « Auj. 15:00 », « Demain 20:45 », « sam. 20 déc. 15:00 », « 3 juil. ». */
-    fun whenLabel(card: SportCard, now: Long = System.currentTimeMillis()): String {
-        if (card.state == MatchState.LIVE) return "EN DIRECT"
-        val hm = SimpleDateFormat("HH:mm", Locale.FRENCH).apply { timeZone = TORONTO }.format(card.time)
-        val dayDiff = (dayIndex(card.time) - dayIndex(now)).toInt()
-        if (card.state == MatchState.POST) {
-            return when (dayDiff) {
-                0 -> "Terminé"
-                -1 -> "Hier"
-                else -> SimpleDateFormat("d MMM", Locale.FRENCH).apply { timeZone = TORONTO }.format(card.time)
-            }
-        }
-        return when (dayDiff) {
-            0 -> "Auj. $hm"
+    private fun fmt(p: String, t: Long) = SimpleDateFormat(p, Locale.FRENCH).apply { timeZone = TORONTO }.format(t)
+
+    /** « Aujourd'hui 15:00 », « Demain 20:45 », « Samedi 15:00 », « 16 janv. 17:00 ». */
+    fun whenLabel(t: Long, now: Long = System.currentTimeMillis()): String {
+        val hm = fmt("HH:mm", t)
+        return when ((dayIndex(t) - dayIndex(now)).toInt()) {
+            0 -> "Aujourd'hui $hm"
             1 -> "Demain $hm"
-            in 2..6 -> SimpleDateFormat("EEE", Locale.FRENCH).apply { timeZone = TORONTO }
-                .format(card.time).replaceFirstChar { it.uppercase() } + " $hm"
-            else -> SimpleDateFormat("d MMM", Locale.FRENCH).apply { timeZone = TORONTO }.format(card.time) + " · $hm"
+            in 2..6 -> fmt("EEEE", t).replaceFirstChar { it.uppercase() } + " $hm"
+            else -> fmt("d MMM", t) + " $hm"
         }
+    }
+
+    fun isUfc(c: SportCard) = c.id.startsWith("ufc-")
+
+    /** Trois infos au plus : match en cours ou prochain match, dernier résultat, prochain gala UFC. */
+    fun forStrip(cards: List<SportCard>): List<SportCard> {
+        val foot = cards.filter { !isUfc(it) }
+        val current = foot.firstOrNull { it.state == MatchState.LIVE }
+            ?: foot.filter { it.state == MatchState.PRE }.minByOrNull { it.time }
+        val last = foot.filter { it.state == MatchState.POST }.maxByOrNull { it.time }
+        val ufc = cards.filter { isUfc(it) && it.state != MatchState.POST }.minByOrNull { it.time }
+        return listOfNotNull(current, last, ufc)
+    }
+
+    fun headline(c: SportCard): String = when {
+        isUfc(c) -> c.line2.replace(" vs. ", " – ").replace(" vs ", " – ").ifBlank { c.line1 }
+        c.state == MatchState.PRE -> "${c.line1} – ${c.line2}"
+        else -> "${c.line1} ${c.score1} – ${c.score2} ${c.line2}"
+    }
+
+    fun subline(c: SportCard, now: Long = System.currentTimeMillis()): String = when {
+        c.state == MatchState.LIVE -> "En direct" + (c.detail.takeIf { it.isNotBlank() }?.let { ", $it" } ?: "")
+        isUfc(c) -> "${c.line1}, ${whenLabel(c.time, now)}"
+        c.state == MatchState.POST -> listOf(c.competition, fmt("d MMM", c.time)).filter { it.isNotBlank() }.joinToString(", ")
+        else -> listOf(whenLabel(c.time, now), c.competition).filter { it.isNotBlank() }.joinToString(", ")
     }
 
     private fun dayIndex(t: Long): Long {

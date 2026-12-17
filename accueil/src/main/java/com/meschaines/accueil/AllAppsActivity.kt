@@ -21,6 +21,8 @@ class AllAppsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_all_apps)
         store = AppStore(this)
+        findViewById<android.view.View>(R.id.sky).background =
+            Sky.at(null, minutesNowToronto()).drawable()
         val grid = findViewById<RecyclerView>(R.id.grid)
         grid.layoutManager = GridLayoutManager(this, 4)
         adapter = AppAdapter(
@@ -36,7 +38,7 @@ class AllAppsActivity : ComponentActivity() {
                 render()
                 grid.post { grid.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() }
             },
-            showHiddenBadge = true,
+            gridMode = true,
         )
         grid.adapter = adapter
         grid.itemAnimator = null
