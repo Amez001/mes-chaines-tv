@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MesChainesTV"
-include(":app")
+include(":app", ":accueil")

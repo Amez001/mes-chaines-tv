@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mon Accueil</string>
+    <string name="service_name">Mon Accueil : bouton Accueil</string>
+    <string name="service_desc">Ouvre Mon Accueil quand tu appuies sur le bouton Accueil de la télécommande, à la place du menu Amazon.</string>
+</resources>
