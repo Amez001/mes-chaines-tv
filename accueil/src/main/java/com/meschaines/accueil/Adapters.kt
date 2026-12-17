@@ -31,6 +31,7 @@ class AppAdapter(
         val icon: ImageView = v.findViewById(R.id.icon)
         val iconLabel: TextView = v.findViewById(R.id.iconLabel)
         val label: TextView = v.findViewById(R.id.label)
+        val onHome: View = v.findViewById(R.id.onHome)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -61,8 +62,11 @@ class AppAdapter(
             if (app.special != null) h.icon.setImageResource(app.special.icon) else h.icon.setImageDrawable(app.icon)
             h.iconLabel.text = app.label
         }
-        h.label.text = if (gridMode && !app.visible && app.special == null) "${app.label} (pas sur l'accueil)" else app.label
-        val rest = if (gridMode && !app.visible) 0.4f else 0.86f
+        h.label.text = app.label
+        h.onHome.visibility = if (gridMode && app.visible && app.special == null) View.VISIBLE else View.GONE
+        val rest = 0.86f
+        if (gridMode) (h.itemView.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin =
+            (22 * h.itemView.resources.displayMetrics.density).toInt()
         applyFocus(h, h.itemView.isFocused, rest, animate = false)
         h.itemView.setOnFocusChangeListener { _, has -> applyFocus(h, has, rest, animate = true) }
         h.itemView.setOnClickListener { onOpen(app) }

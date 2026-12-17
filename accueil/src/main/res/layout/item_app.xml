@@ -51,6 +51,16 @@
                 android:textColor="@color/white"
                 android:textSize="11sp" />
         </LinearLayout>
+
+        <!-- « Toutes les apps » : coche sur les apps déjà présentes sur l'accueil. -->
+        <ImageView
+            android:id="@+id/onHome"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="4dp"
+            android:src="@drawable/ic_on_home"
+            android:visibility="gone" />
     </FrameLayout>
 
     <TextView

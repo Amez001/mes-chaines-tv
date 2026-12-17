@@ -27,7 +27,10 @@ class AppStore(private val context: Context) {
     private val pm: PackageManager = context.packageManager
     private val prefs = context.getSharedPreferences("apps", Context.MODE_PRIVATE)
 
-    /** Toutes les apps qu'on peut ouvrir (sauf l'accueil Amazon et nous-mêmes). */
+    /**
+     * Les apps télé qu'on peut ouvrir. Les apps « téléphone » (sans écran télé) ne sont gardées
+     * que si elles ne viennent pas d'Amazon ou d'Android : ça écarte les outils système.
+     */
     fun installed(): List<AppEntry> {
         val found = LinkedHashMap<String, AppEntry>()
         for (cat in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
@@ -35,6 +38,7 @@ class AppStore(private val context: Context) {
             for (ri in pm.queryIntentActivities(intent, 0)) {
                 val pkg = ri.activityInfo.packageName
                 if (pkg in found || isExcluded(pkg)) continue
+                if (cat == Intent.CATEGORY_LAUNCHER && isSystemVendor(pkg)) continue
                 val banner = runCatching { ri.activityInfo.loadBanner(pm) }.getOrNull()
                     ?: runCatching { ri.activityInfo.applicationInfo.loadBanner(pm) }.getOrNull()
                 found[pkg] = AppEntry(
@@ -49,7 +53,10 @@ class AppStore(private val context: Context) {
     }
 
     private fun isExcluded(pkg: String) =
-        pkg == context.packageName || pkg in AMAZON_LAUNCHERS || pkg.startsWith("com.amazon.tv.settings")
+        pkg == context.packageName || pkg in AMAZON_LAUNCHERS || pkg in AMAZON_TOOLS || pkg.startsWith("com.amazon.tv.settings")
+
+    private fun isSystemVendor(pkg: String) =
+        pkg.startsWith("com.amazon.") || pkg.startsWith("com.android.") || pkg.startsWith("android") || pkg.startsWith("com.google.android.")
 
     /** Apps affichées sur l'accueil, dans l'ordre choisi. */
     fun homeApps(all: List<AppEntry> = installed()): List<AppEntry> {
@@ -96,6 +103,12 @@ class AppStore(private val context: Context) {
         private const val KEY_SHOWN = "shown"
 
         val AMAZON_LAUNCHERS = setOf("com.amazon.tv.launcher", "com.amazon.firehomestarter")
+
+        /** Outils Amazon qui ont une tuile télé mais ne servent à rien ici. */
+        val AMAZON_TOOLS = setOf(
+            "com.amazon.firetv.troubleshooting", "com.amazon.smarthomemapviewapp",
+            "com.amazon.spiderpork", "com.amazon.whasettings",
+        )
 
         const val TABLEAU = "com.meschaines.tableau"
 
