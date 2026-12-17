@@ -57,7 +57,15 @@ class AppAdapter(
         val useBanner = app.banner != null && app.special == null
         h.banner.visibility = if (useBanner) View.VISIBLE else View.GONE
         h.iconBox.visibility = if (useBanner) View.GONE else View.VISIBLE
-        if (useBanner) h.banner.setImageDrawable(app.banner)
+        if (useBanner) {
+            // Bannière 16:9 : remplit la tuile. Sinon on l'affiche en entier sur fond sombre, sans la rogner.
+            val b = app.banner!!
+            val ratio = if (b.intrinsicHeight > 0) b.intrinsicWidth.toFloat() / b.intrinsicHeight else 0f
+            val wide = ratio in 1.7f..1.85f
+            h.banner.scaleType = if (wide) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
+            h.banner.setBackgroundColor(if (wide) 0 else 0xFF1B212C.toInt())
+            h.banner.setImageDrawable(b)
+        }
         else {
             if (app.special != null) h.icon.setImageResource(app.special.icon) else h.icon.setImageDrawable(app.icon)
             h.iconLabel.text = app.label
