@@ -39,7 +39,26 @@ data class Category(
             Category("bein", "beIN Sports", "⚽", listOf("categories/sports.m3u", "countries/fr.m3u", "countries/ma.m3u", "countries/dz.m3u")) {
                 it.name.contains("bein", ignoreCase = true)
             },
-            Category("sport", "Sport & Foot", "🏆", listOf("categories/sports.m3u")),
+            Category("foot", "Foot", "⚽", listOf("categories/sports.m3u")) { ch ->
+                !ch.name.contains("bein", true) && FOOT.containsMatchIn(ch.name)
+            },
+            Category("combat", "Combat / MMA", "🥊", listOf("categories/sports.m3u")) { ch ->
+                COMBAT.containsMatchIn(ch.name)
+            },
+            Category("sport", "Tout le sport", "🏆", listOf("categories/sports.m3u")),
+        )
+
+        private val FOOT = Regex(
+            "foot|soccer|f[uú]tbol|futebol|calcio|alkass|al kass|arryadia|real madrid|mutv|bar[cç]a|chelsea|" +
+                "liverpool|lfc|l'?[eé]quipe|laliga|la liga|premier league|bundesliga|serie a|ligue|goal|" +
+                "\\bfc\\b|\\bac milan|inter tv|canal do inter|juventus|benfica|porto canal|sporting|galatasaray|" +
+                "fenerbah|be[sş]ikta[sş]|ajax|psg|olympique|brondby|club tv|ad sports|dubai sports|on time sports|" +
+                "ssc|arena sport|tudn|tyc sports|win sports",
+            RegexOption.IGNORE_CASE,
+        )
+        private val COMBAT = Regex(
+            "mma|ufc|fight|combat|combate|boxing|\\bbox\\b|wrestl|wwe|\\bpfl\\b|bellator|kickbox|glory|cage|kombat|one championship",
+            RegexOption.IGNORE_CASE,
         )
     }
 }
