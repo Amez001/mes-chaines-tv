@@ -29,9 +29,10 @@ class HomeRedirectService : AccessibilityService() {
             val now = SystemClock.uptimeMillis()
             if (now - lastRedirect < 1200) return
             lastRedirect = now
+            // CLEAR_TOP : on revient toujours sur l'accueil lui-même, jamais sur « Toutes les apps ».
             val intent = Intent(this, HomeActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION
             )
             runCatching { startActivity(intent) }.onFailure { Log.w(TAG, "redirection impossible", it) }
         } else if (pkg != packageName && pkg !in SYSTEM_OVERLAYS) {

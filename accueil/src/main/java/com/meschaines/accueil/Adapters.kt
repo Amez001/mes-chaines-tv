@@ -20,6 +20,10 @@ class AppAdapter(
     var items: List<AppEntry> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
 
+    /** Largeur des tuiles en px (0 = taille du layout). L'accueil la règle pour que toutes les apps tiennent. */
+    var tileWidthPx = 0
+        set(v) { if (field != v) { field = v; notifyDataSetChanged() } }
+
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val tile: View = v.findViewById(R.id.tile)
         val banner: ImageView = v.findViewById(R.id.banner)
@@ -44,6 +48,10 @@ class AppAdapter(
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val app = items[position]
+        if (tileWidthPx > 0) {
+            h.tile.layoutParams = h.tile.layoutParams.apply { width = tileWidthPx; height = tileWidthPx * 82 / 140 }
+            h.label.layoutParams = h.label.layoutParams.apply { width = tileWidthPx }
+        }
         h.itemView.contentDescription = app.label
         val useBanner = app.banner != null && app.special == null
         h.banner.visibility = if (useBanner) View.VISIBLE else View.GONE

@@ -109,8 +109,17 @@ class HomeActivity : ComponentActivity() {
     private fun refreshApps() {
         lifecycleScope.launch {
             allApps = withContext(Dispatchers.IO) { store.installed() }
-            appAdapter.items = store.homeApps(allApps) + AppStore.specialTiles()
+            setApps(store.homeApps(allApps) + AppStore.specialTiles())
         }
+    }
+
+    /** Toutes les tuiles tiennent sur la largeur de l'écran (140 dp au plus chacune). */
+    private fun setApps(list: List<AppEntry>) {
+        val d = resources.displayMetrics.density
+        val avail = resources.displayMetrics.widthPixels - appsView.paddingStart - appsView.paddingEnd
+        val perTile = avail / list.size.coerceAtLeast(1) - (10 * d).toInt()
+        appAdapter.tileWidthPx = perTile.coerceIn((96 * d).toInt(), (140 * d).toInt())
+        appAdapter.items = list
     }
 
     private suspend fun refreshOnline() {
@@ -175,7 +184,7 @@ class HomeActivity : ComponentActivity() {
                     1 -> store.move(app.pkg, +1, allApps)
                     2 -> store.toggle(app.pkg, allApps)
                 }
-                appAdapter.items = store.homeApps(allApps) + AppStore.specialTiles()
+                setApps(store.homeApps(allApps) + AppStore.specialTiles())
                 val target = when (which) { 0 -> position - 1; 1 -> position + 1; else -> position }
                     .coerceIn(0, appAdapter.itemCount - 1)
                 appsView.post { appsView.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus() }

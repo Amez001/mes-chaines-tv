@@ -47,6 +47,7 @@
         <activity
             android:name=".AllAppsActivity"
             android:exported="false"
+            android:noHistory="true"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape" />
 
